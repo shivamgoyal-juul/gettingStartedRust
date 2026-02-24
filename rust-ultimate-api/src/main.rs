@@ -25,6 +25,7 @@ async fn main() {
         .route("/users", get(get_users))
         .route("/users", post(create_user))
         .route("/users/:id", axum::routing::delete(delete_user))
+        .route("/users/:id", axum::routing::put(update_user))
         .with_state(shared_db);
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await.unwrap();
@@ -54,6 +55,28 @@ async fn create_user(
 
     users.push(payload.clone());
     Ok((StatusCode::CREATED, Json(payload))) // 201 Created
+}
+
+// Handler to update a user's name
+async fn update_user(
+    Path(id): Path<u64>, 
+    State(db): State<Db>, 
+    Json(payload): Json<UpdateUserPayload> // We'll define this struct next
+) -> StatusCode {
+    let mut users = db.lock().unwrap();
+
+    if let Some(user) = users.iter_mut().find(|u| u.id == id) {
+        user.username = payload.username;
+        StatusCode::OK // 200 OK
+    } else {
+        StatusCode::NOT_FOUND // 404 Not Found
+    }
+}
+
+// A simple struct for the update request (we only want to change the name)
+#[derive(Deserialize)]
+struct UpdateUserPayload {
+    username: String,
 }
 
 // DELETE: Remove a user (with proper 404 handling)
